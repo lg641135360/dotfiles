@@ -143,8 +143,10 @@ weak dependency 会顺手带来的东西）：
 同理，DMS 机器上**不要**在 niri 里 `spawn-at-startup` 上面这些命令。仓库的
 `wayland-autostart` 在 DMS 机器上**不会被 spawn**：环境导入由 `niri-session` 完成、
 fcitx5 走 XDG autostart（`~/.config/autostart/fcitx5.desktop`），其余职责已列在上表；
-需要其中某一项（例如 X11↔Wayland 剪贴板桥）时再在 `niri-repo.kdl` 里把
+需要其中某一项（例如整份 X11↔Wayland 剪贴板桥）时再在 `niri-repo.kdl` 里把
 `spawn-sh-at-startup "~/.config/scripts/wayland-autostart"` 加回并确认不与 DMS 重复。
+仅 Ubuntu + DMS + niri 自动启用钉钉剪贴板通道。`clipboard-wayland mirror-images` 把 Wayland
+上新的 image/png、jpeg、gif 写进 X11 `CLIPBOARD`；复制文本时先比对 X11 的 UTF8_STRING，内容缺失或过期才补写；同样适用于浏览器的多格式选区。
 
 当 `claude` 和 `jq` 同时可用时，还会安装 `.config/shared/cc/statusline.sh` 到
 `~/.config/cc/statusline.sh`，并配置 `~/.claude/settings.json` 指向该脚本。

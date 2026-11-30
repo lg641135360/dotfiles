@@ -613,6 +613,9 @@ test_fragment_carries_repo_bindings() {
     # XDG autostart 覆盖，见模块 README）；只断言真正的指令行（注释里的说明不算）。
     assert_not_matches '^[[:space:]]*spawn-sh-at-startup.*wayland-autostart' "$FRAGMENT"
     assert_contains '故意不 spawn' "$FRAGMENT"
+    # 钉钉读 X11 CLIPBOARD。DMS 不把 image/png 交给 xwayland-satellite，
+    # 所以单独 spawn 图片镜像，而不是整份 clipboard-wayland / wayland-autostart。
+    assert_contains 'spawn-sh-at-startup "~/.config/scripts/clipboard-wayland mirror-images"' "$FRAGMENT"
 
     if command -v niri >/dev/null 2>&1; then
         niri validate -c "$FRAGMENT" >/dev/null 2>&1 ||

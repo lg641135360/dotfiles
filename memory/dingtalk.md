@@ -32,6 +32,11 @@
 - **2026-09-28 回归与再修复（x64 DMS）**：DMS 重新生成的 live `~/.config/niri/config.kdl` 只 include `dms/*.kdl`，上面这条仓库 `common.kdl` 规则不再被加载，@ 候选框再次闪现即消失；`dms config windowrules list niri` 的生效规则集里当时没有任何 dingtalk 条目。钉钉同期已升到 `8.3.1-Release.260917001`，规则恢复后 @ 正常，排除版本因素。修复走 DMS 自管通道（不会被子系统重生成覆盖）：`dms config windowrules add niri '{"name":"DingTalk popups keep keyboard focus","matchCriteria":{"appId":"^com\\.alibabainc\\.dingtalk$"},"actions":{"openFocused":false},"enabled":true}'` → id `wr_1790561384874988781`，写入 `~/.config/niri/dms/windowrules.kdl`；撤销用 `dms config windowrules remove niri wr_1790561384874988781`。实测 9 个钉钉弹窗（title `Form`）全部 `is_focused: false` + `focus_timestamp: None`，主窗口焦点不变。同日补回弹窗浮动（仓库 `exclude title` 语义）：`wr_1790561738805679306`（appId → `open-floating true`）+ `wr_1790561738813023192`（appId + title `^钉钉|钉钉$` → `open-floating false`，必须排在通用浮动规则之后，后者覆盖前者）；实测弹窗 `is_floating: true`、浮层位置 `(852, 383)`，主窗口保持平铺，`Mod+F` 展开主窗口后 @ 候选框仍作为浮层可见。
 - **2026-10-06 起三条规则由仓库脚本幂等重建**：`dms-niri-setup`（`install.sh` 在 `niri` + `dms` 机器上自动调用）按 appId + action 查重后补 `dms config windowrules add niri`，顺序固定为「弹窗不抢焦点 → 弹窗浮动 → 主窗口平铺」；新增机器不再需要手工敲三条命令。规则集状态用 `dms config windowrules list niri` 的 `dmsStatus.included` 判断（false 说明 `dms/windowrules.kdl` 没被 config.kdl include）。
 
+## 钉钉粘贴 Wayland 截图（Ubuntu + DMS + niri）
+- 钉钉保持 XWayland，CEF 109 粘贴图片读的是 X11 `CLIPBOARD` 的 `image/png`，不认 `text/plain` 里的 `/tmp/dms_capture_….png` 路径。
+- DMS 截图写入 Wayland 时同时带 `image/png` 和路径文本。`xwayland-satellite` 0.8 对文本会打 `Clipboard set from Wayland` 并接管 X11；对这种图片选区不会接管，X11 继续留着上一份文本（2026-11-30 实测：Wayland 有 51462 字节 PNG，X11 仍是 14:15 的文本，卫星日志没有新的 clipboard 事件）。
+- DMS 机器不启动整份 `clipboard-wayland start`（那会和 DMS 的历史、persist 重复）。仅 Ubuntu + DMS + niri 自动启动 `clipboard-wayland mirror-images`：Wayland 上新出现 image/png、jpeg、gif 时写进 X11；复制文本时先比对 X11 的 UTF8_STRING，内容缺失或过期才补写；同样适用于浏览器的多格式选区。图片 `xclip` 会占住选区，satellite 0.8 抢不回，钉钉就会一直贴到上一张图（2026-11-30 15:47 实测）。手动补一张已经复制过、但 Wayland 选区已被文本换掉的图时，从文件写：`xclip -selection clipboard -t image/png -i < /tmp/dms_capture_….png`。
+
 ## 已知问题
 - 共享屏幕时必须接受 portal 选择窗口/屏幕的对话框，不能取消
 - 依赖 PipeWire、WirePlumber、xdg-desktop-portal

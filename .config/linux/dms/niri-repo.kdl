@@ -20,15 +20,19 @@
 //     niri.service 的 xdg-desktop-autostart.target 拉起）；
 //   - gammastep / swaybg / swayidle / swaylock / waybar / mako 在 DMS 机器上
 //     本就不安装（见根 README 的「不安装清单」）。
-// 若哪天需要仓库脚本链里的某一项（例如 X11→Wayland 剪贴板桥 clipboard-wayland、
-// 或 gammastep），在这里加回 `spawn-sh-at-startup "~/.config/scripts/wayland-autostart"`
+// 若哪天需要仓库脚本链里的某一项（例如整份 clipboard-wayland、或 gammastep），
+// 在这里加回 `spawn-sh-at-startup "~/.config/scripts/wayland-autostart"`
 // 并自行确认不要与 DMS 的同类服务重复。
+// 仅 Ubuntu + DMS 启用钉钉图片镜像。DMS 截图的 image/png 留在 Wayland，xwayland-satellite 0.8 不把它
+// 写成 X11 CLIPBOARD，钉钉（XWayland / CEF 109）就贴不到图。只 spawn 单向
+// 图片镜像，不启动 wl-clip-persist、cliphist 或文本桥。
 
 // 由 niri-session 导入的 systemd 用户环境里含 /etc/profile.d/fcitx5.sh 写入的
 // GTK_IM_MODULE=fcitx 与 QT_IM_MODULE=fcitx;fcitx5 在 Wayland 下推荐两者都不设
 // (走 text-input 前端,只留 XMODIFIERS 给 XWayland/XIM)。此异步清理仅作兜底，
 // DMS 机器由 niri.service.d/10-input-method.conf 在启动前清理，避免 autostart 竞态。
 spawn-sh-at-startup "systemctl --user unset-environment GTK_IM_MODULE QT_IM_MODULE"
+spawn-sh-at-startup "~/.config/scripts/clipboard-wayland mirror-images"
 
 // 伪装 GNOME 桌面身份：Chrome 等程序只在识别为 GNOME 时读取 gsettings 代理。仅 DMS 机器需要，
 // 放在这里而不是 common.kdl，避免影响 Ubuntu 机器的 niri 会话。

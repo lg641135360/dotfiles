@@ -139,15 +139,15 @@ include "niri-repo.kdl"      // 仓库键位优先：binds 后出现的同键覆
 | 壁纸 swaybg | DMS 壁纸模块 |
 | 色温 gammastep | DMS night light（`dms ipc call night …`） |
 | polkit agent | DMS 自带 polkit（`dms doctor` 显示 Polkit Available） |
-| 剪贴板链（clipboard-wayland + wl-clip-persist + cliphist） | DMS 自带剪贴板服务（`dms clipboard history` / `copy` / `paste`；还有 `cliphist-migrate` 迁移旧历史） |
+| 剪贴板链（clipboard-wayland start + wl-clip-persist + cliphist + 双向文本桥） | DMS 自带剪贴板服务（`dms clipboard history` / `copy` / `paste`；还有 `cliphist-migrate` 迁移旧历史）。仅 Ubuntu 的钉钉粘贴例外：`niri-repo.kdl` 单独 spawn `clipboard-wayland mirror-images`，把 Wayland 的 image/png、jpeg、gif 写进 X11；复制文本时先比对 X11 的 UTF8_STRING，内容缺失或过期才补写；同样适用于浏览器的多格式选区 |
 | fcitx5 | XDG autostart（`~/.config/autostart/fcitx5.desktop`，niri.service → `xdg-desktop-autostart.target`） |
 | GTK/Qt 输入法变量清理 | `niri.service.d/10-input-method.conf` 在 niri 启动前清理 manager 和 niri 进程环境；`niri-repo.kdl` 的异步清理仅作兜底，不依赖 `wayland-autostart` |
 | 应用包装脚本（browser/terminal/launcher…） | 这些是**按键按需 spawn**，不靠 autostart |
 
 所以 DMS 机器上 spawn 它只会重复职责（而且一旦以后装了 blueman/udiskie/polkit-gnome
-就会出现双份）。真要其中某一项（例如 X11↔Wayland 剪贴板桥 `clipboard-wayland`、
+就会出现双份）。真要其中某一项（例如整份 `clipboard-wayland`、
 或 gammastep），在 `niri-repo.kdl` 里把 `spawn-sh-at-startup "~/.config/scripts/wayland-autostart"`
-加回去，并确认不与 DMS 同类服务重复。
+加回去，并确认不与 DMS 同类服务重复。niri 片段调用固定入口 `clipboard-wayland mirror-images`。脚本在 Ubuntu 且能找到 DMS 时开始监听；其余情况正常退出。
 
 ## 键位决策（2026-11-04，DMS 2.1 接线调整；基础取舍沿用 2026-10-08 本机 Ubuntu x64 决策）
 

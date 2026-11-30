@@ -314,6 +314,7 @@ test_dms_fragment_unsets_im_modules_from_systemd_env() {
     # 就会弹"推荐不设置 GTK_IM_MODULE 和 QT_IM_MODULE"提示;两者须一并清,
     # 只留 XMODIFIERS 给 XWayland/XIM。
     assert_contains 'spawn-sh-at-startup "systemctl --user unset-environment GTK_IM_MODULE QT_IM_MODULE"' "$DMS_NIRI_FRAGMENT"
+    assert_contains 'spawn-sh-at-startup "~/.config/scripts/clipboard-wayland mirror-images"' "$DMS_NIRI_FRAGMENT"
 }
 
 test_fedora_x64_outputs_match_this_pc_only() {

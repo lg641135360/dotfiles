@@ -731,6 +731,110 @@ test_clipboard_wayland_persists_and_queries_history() {
     rm -rf "$tmpdir"
 }
 
+test_clipboard_image_mirror_events() (
+    tmpdir=$(mktemp -d)
+    trap 'rm -rf "$tmpdir"' EXIT
+    export XDG_RUNTIME_DIR="$tmpdir" XDG_STATE_HOME="$tmpdir/state"
+    mkdir "$tmpdir/bin"
+    for tool in sed grep head mktemp sha256sum cut cat cmp rm timeout mkdir date sleep sh; do
+        ln -s "$(command -v "$tool")" "$tmpdir/bin/$tool"
+    done
+    sed "s|/etc/os-release|$tmpdir/os-release|g" "$CLIPBOARD_SCRIPT" >"$tmpdir/mirror"
+    chmod +x "$tmpdir/mirror"
+    export HOME="$tmpdir" WAYLAND_DISPLAY=wayland-test
+    unset DISPLAY
+    resolve_python || exit $?
+    "$PYTHON_BIN" -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$tmpdir/$WAYLAND_DISPLAY"
+    cat >"$tmpdir/bin/systemctl" <<'EOF'
+#!/bin/sh
+echo DISPLAY=:17
+EOF
+    cat >"$tmpdir/bin/wl-paste" <<'EOF'
+#!/bin/sh
+[ "$1" = -n ] && shift
+case "$1" in
+    --watch)
+        echo "$DISPLAY" >>"$XDG_RUNTIME_DIR/watches"
+        if [ ! -e "$XDG_RUNTIME_DIR/first" ]; then
+            : > "$XDG_RUNTIME_DIR/first"
+            exit 9
+        fi
+        shift
+        for event in rich plain image image text text2 rich2 rich2 empty text2 image failure retry clear; do
+            # rich 已由 satellite 同步（多格式必须保留），rich2 尚未同步。
+            [ "$event" != rich ] || printf R >"$XDG_RUNTIME_DIR/x11"
+            EVENT=$event CLIPBOARD_STATE=data
+            [ "$event" != clear ] || CLIPBOARD_STATE=nil
+            export EVENT CLIPBOARD_STATE
+            "$@"
+            printf '%s|' "$event" >>"$XDG_RUNTIME_DIR/states"
+            cat "$4" >>"$XDG_RUNTIME_DIR/states" 2>/dev/null || true
+            printf '\n' >>"$XDG_RUNTIME_DIR/states"
+        done
+        exec sleep 60
+        ;;
+    --list-types)
+        case "$EVENT" in
+            text|text2|plain) echo text/plain ;;
+            rich|rich2) printf 'text/html\ntext/plain;charset=utf-8\nchromium/x-source-url\ntext/plain\n' ;;
+            empty) echo text/plain ;;
+            *) echo image/png ;;
+        esac
+        ;;
+    -t)
+        case "$EVENT" in
+            failure|retry) printf B ;;
+            text) printf T ;;
+            text2) printf U ;;
+            plain) printf P ;;
+            rich|rich2) printf R ;;
+            empty) ;;
+            *) printf I ;;
+        esac
+        ;;
+esac
+EOF
+    cat >"$tmpdir/bin/pgrep" <<'EOF'
+#!/bin/sh
+exit 1
+EOF
+    cat >"$tmpdir/bin/xclip" <<'EOF'
+#!/bin/sh
+case " $* " in
+    *" -o "*) cat "$XDG_RUNTIME_DIR/x11" 2>/dev/null; exit $? ;;
+esac
+body=$(cat)
+printf '%s:%s\n' "$EVENT" "$body" >>"$XDG_RUNTIME_DIR/attempts"
+[ "$EVENT" != failure ] || exit 1
+printf '%s' "$body" >"$XDG_RUNTIME_DIR/x11"
+EOF
+    chmod +x "$tmpdir/bin/systemctl" "$tmpdir/bin/wl-paste" "$tmpdir/bin/xclip" "$tmpdir/bin/pgrep"
+    printf 'ID=ubuntu\n' >"$tmpdir/os-release"
+    PATH="$tmpdir/bin" timeout 2 "$tmpdir/mirror" mirror-images
+    [ ! -e "$tmpdir/watches" ] || fail "watch started without DMS"
+    ln -s "$(command -v sh)" "$tmpdir/bin/dms"
+    printf 'ID=fedora\n' >"$tmpdir/os-release"
+    PATH="$tmpdir/bin" timeout 2 "$tmpdir/mirror" mirror-images
+    [ ! -e "$tmpdir/watches" ] || fail "watch started on Fedora"
+
+    printf 'ID=ubuntu\n' >"$tmpdir/os-release"
+    PATH="$tmpdir/bin" "$tmpdir/mirror" mirror-images &
+    mirror_pid=$!
+    trap 'kill "$mirror_pid" 2>/dev/null || :; wait "$mirror_pid" 2>/dev/null || :; rm -rf "$tmpdir"' EXIT
+    for i in $(seq 1 80); do
+        grep -qs '^clear|' "$tmpdir/states" && break
+        sleep 0.1
+    done
+    assert_equals "$(printf '%s\n' :17 :17)" "$(cat "$tmpdir/watches")"
+    assert_equals "$(printf '%s\n' plain:P image:I text:T text2:U rich2:R text2:U image:I failure:B retry:B)" "$(cat "$tmpdir/attempts")"
+    text_hash=$(printf T | sha256sum | cut -d' ' -f1)
+    assert_contains "text|text $text_hash" "$tmpdir/states"
+    assert_contains 'empty|' "$tmpdir/states"
+    assert_not_contains 'text|T' "$tmpdir/states"
+    assert_not_contains 'text2|U' "$tmpdir/states"
+    assert_contains 'status=9' "$XDG_STATE_HOME/clipboard-wayland/mirror-images.log"
+)
+
 test_trae_cn_forces_wayland_with_ime() {
     assert_executable "$TRAE_SCRIPT"
     assert_contains '--ozone-platform=wayland' "$TRAE_SCRIPT"
@@ -841,6 +945,7 @@ test_dingtalk_wayland_is_troubleshooting_only
 test_browser_wayland_forces_native_wayland_ozone
 test_browser_wayland_passes_ozone_flag_only_under_wayland
 test_clipboard_wayland_persists_and_queries_history
+test_clipboard_image_mirror_events
 test_trae_cn_forces_wayland_with_ime
 test_obsidian_wayland_forces_native_wayland_gl
 test_chatgpt_wayland_forces_native_wayland

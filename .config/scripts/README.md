@@ -14,7 +14,7 @@
 | `terminal-wayland` | Wayland 终端启动器；默认 foot，缺失时回退 Alacritty |
 | `file-manager-wayland` | Wayland 文件管理器选择器（Dolphin → 系统默认 → 常见文件管理器） |
 | `launcher-wayland` | Wayland 应用启动器 |
-| `clipboard-wayland` | Wayland 剪贴板管理：`start` 启动 `wl-clip-persist --clipboard regular --ignore-event-on-error`（窗口关闭后内容不丢；读失败不写回旧文本），并启动 X11 轮询桥（`xclip` ↔ `wl-paste`/`wl-copy`，双向同步文本与 image/png、jpeg、gif，哈希去抖；同时有图片和文本时只同步图片，读写套 `timeout --foreground 2` 防止 xclip 在 owner 失联时无限阻塞，让钉钉等 X11 应用也能粘贴截图），`history` 用 cliphist + fuzzel 检索并写回剪贴板（Mod+V） |
+| `clipboard-wayland` | Wayland 剪贴板管理：`start` 启动 `wl-clip-persist --clipboard regular --ignore-event-on-error`（窗口关闭后内容不丢；读失败不写回旧文本），并启动 X11 轮询桥（`xclip` ↔ `wl-paste`/`wl-copy`，双向同步文本与 image/png、jpeg、gif，哈希去抖；同时有图片和文本时只同步图片，读写套 `timeout --foreground 2` 防止 xclip 在 owner 失联时无限阻塞，让钉钉等 X11 应用也能粘贴截图），`history` 用 cliphist + fuzzel 检索并写回剪贴板（Mod+V）。仅 Ubuntu 的 DMS + niri 会话自动启动 `mirror-images`：优先使用会话的 `DISPLAY`，缺失时从 `systemctl --user show-environment` 等待获取显示号后，用 `wl-paste --watch` 把新的 image/png、jpeg、gif 写进 X11 `CLIPBOARD`（子进程再按类型读取，不吃 watch 的 stdin；仅跳过连续且已成功镜像的同图；复制文本时先比对 X11 的 UTF8_STRING，内容缺失或过期才补写；同样适用于浏览器的多格式选区。去重状态只记 `image <sha256>` 或 `text <sha256>`。清空或空文本时，只在自己的 `xclip` 仍占着 `CLIPBOARD` 时释放），监听器退出时将时间和退出码追加到 `${XDG_STATE_HOME:-~/.local/state}/clipboard-wayland/mirror-images.log`；会话 socket 仍在时，2 秒后重新监听 |
 | `screenshot-wayland` | Wayland 选区截图（Mod+s：slurp → grim → Satty；复制走 `wl-copy -t image/png`） |
 | `wallpaper-wayland` | Wayland 壁纸设置 |
 | `browser-wayland` | Google Chrome Wayland 启动器（Wayland 会话加 `--ozone-platform=wayland`，X11 原样透传） |

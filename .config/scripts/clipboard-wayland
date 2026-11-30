@@ -1,7 +1,10 @@
 #!/bin/sh
 # Wayland 剪贴板管理入口（wl-clip-persist + cliphist + X11 轮询桥）。
-# 无参数：启动 wl-clip-persist 常驻守护，持久化剪贴板（窗口关闭后内容不丢）；
+# 无参数 / start：启动 wl-clip-persist 常驻守护，持久化剪贴板（窗口关闭后内容不丢）；
 # 并启动 X11 ↔ Wayland 轮询桥，让钉钉等 X11 应用也能粘贴图片/文本。
+# 非 DMS 会话由 wayland-autostart 调用 start。
+# mirror-images：Ubuntu + DMS + niri 下把图片镜像到 X11，按需补写 X11 缺少的 UTF-8 文本。
+# 剪贴板历史仍由 DMS 管理。
 # history：用 fuzzel 弹出剪贴板历史检索，选中项写回剪贴板。
 # 缺依赖时提示并退出，不中断会话（与 wayland-autostart 的跳过风格一致）。
 
@@ -182,6 +185,134 @@ start_x11_bridge() {
     done
 }
 
+# niri 的启动环境可能早于 niri-session 导入 DISPLAY。
+wait_for_x11_display() {
+    if [ -n "${DISPLAY:-}" ]; then
+        return 0
+    fi
+    i=0
+    while [ "$i" -lt 60 ]; do
+        DISPLAY=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^DISPLAY=//p')
+        if [ -n "$DISPLAY" ]; then
+            export DISPLAY
+            return 0
+        fi
+        i=$((i + 1))
+        sleep 1
+    done
+    warn "跳过图片镜像：60s 内没有 X11 DISPLAY"
+    return 1
+}
+
+start_image_mirror() {
+    [ -r /etc/os-release ] || return 0
+    . /etc/os-release
+    [ "${ID:-}" = ubuntu ] || return 0
+    PATH="${PATH:-/usr/local/bin:/usr/bin:/bin}:$HOME/.local/bin"
+    export PATH
+    command -v dms >/dev/null 2>&1 || return 0
+
+    if ! command -v wl-paste >/dev/null 2>&1; then
+        warn "跳过图片镜像：未找到命令 wl-paste"
+        exit 0
+    fi
+    if ! command -v xclip >/dev/null 2>&1; then
+        warn "跳过图片镜像：未找到命令 xclip"
+        exit 0
+    fi
+    if ! command -v timeout >/dev/null 2>&1; then
+        warn "跳过图片镜像：未找到命令 timeout（coreutils）"
+        exit 0
+    fi
+    wait_for_x11_display || exit 0
+
+    # 不要在 --watch 后加 --：wl-clipboard 2.2 把 --watch 之后的全部参数
+    # 当成子命令，单独的 -- 会被当成选项并直接退出。
+    # 哈希去重：xwayland-satellite 读到新的 X11 image/png 后会把它推回 Wayland，
+    # watch 会再次触发。不跳过同一张图时，两边会互相抢 CLIPBOARD 主人。
+    state="${XDG_RUNTIME_DIR:-/tmp}/clipboard-image-mirror.state"
+    log_dir="${XDG_STATE_HOME:-$HOME/.local/state}/clipboard-wayland"
+    mkdir -p "$log_dir" || return 1
+    watcher=
+    trap 'if [ -n "$watcher" ]; then kill "$watcher" 2>/dev/null; wait "$watcher" 2>/dev/null; fi; exit 0' HUP INT TERM
+    while :; do
+        : > "$state" || return 1
+        watch_image_events &
+        watcher=$!
+        wait "$watcher"
+        status=$?
+        watcher=
+        printf '%s wl-paste --watch exited status=%s\n' "$(date -Is)" "$status" >>"$log_dir/mirror-images.log"
+        # 会话已结束时退出，避免旧监听器在下次登录时重复运行。
+        case "${WAYLAND_DISPLAY:-wayland-0}" in
+            /*) socket=$WAYLAND_DISPLAY ;;
+            *) socket=$XDG_RUNTIME_DIR/${WAYLAND_DISPLAY:-wayland-0} ;;
+        esac
+        [ -S "$socket" ] || return 0
+        sleep 2
+    done
+}
+
+watch_image_events() {
+    # xclip 默认 fork 后持有选区。只终止带本实例标记的持有者；
+    # 向 X11 写空值会抢占其他应用刚复制的内容。
+    exec wl-paste --watch sh -c '
+        state=$0
+        release_if_owned() {
+            : > "$state"
+            for pid in $(pgrep -x xclip); do
+                if grep -zFxq "CLIPBOARD_MIRROR_OWNER=$state" "/proc/$pid/environ" 2>/dev/null; then
+                    kill "$pid" 2>/dev/null || :
+                fi
+            done
+        }
+        case "${CLIPBOARD_STATE:-data}" in
+            data) ;;
+            *) release_if_owned; exit $? ;;
+        esac
+        types=$(wl-paste --list-types 2>/dev/null) || exit 1
+        mime=$(printf "%s\n" "$types" | grep -oE "image/(png|jpeg|gif)" | head -n1)
+        if [ -n "$mime" ]; then
+            snap=$(mktemp)
+            trap "rm -f \"\$snap\"" EXIT
+            wl-paste -t "$mime" 2>/dev/null > "$snap" || exit 1
+            [ -s "$snap" ] || exit 0
+            hash=$(sha256sum < "$snap" | cut -d" " -f1)
+            [ "image $hash" = "$(cat "$state" 2>/dev/null)" ] && exit 0
+            : > "$state"
+            CLIPBOARD_MIRROR_OWNER=$state timeout --foreground 2 xclip -selection clipboard -t "$mime" -i < "$snap" || exit 1
+            printf "image %s\n" "$hash" > "$state"
+            exit 0
+        fi
+        # 浏览器常同时提供 HTML、Chromium 私有类型和 UTF-8 文本。
+        # 给 satellite 先传递整个选区的机会；仅修补 X11 缺少的文本副本。
+        text_type=$(printf "%s\n" "$types" | grep -ixE "text/plain;charset=utf-8|text/plain|UTF8_STRING" | head -n1)
+        if [ -z "$text_type" ]; then
+            release_if_owned
+            exit 0
+        fi
+        sleep 0.1
+        snap=$(mktemp) || exit 1
+        trap "rm -f \"\$snap\"" EXIT
+        x11=$(mktemp) || exit 1
+        trap "rm -f \"\$snap\" \"\$x11\"" EXIT
+        timeout --foreground 2 wl-paste -n -t "$text_type" 2>/dev/null > "$snap" || exit 1
+        if [ ! -s "$snap" ]; then
+            release_if_owned
+            exit $?
+        fi
+        hash=$(sha256sum < "$snap" | cut -d" " -f1)
+        if timeout --foreground 2 xclip -selection clipboard -t UTF8_STRING -o > "$x11" 2>/dev/null &&
+            cmp -s "$snap" "$x11"; then
+            printf "text %s\n" "$hash" > "$state"
+            exit 0
+        fi
+        : > "$state"
+        CLIPBOARD_MIRROR_OWNER=$state timeout --foreground 2 xclip -selection clipboard -i < "$snap" || exit 1
+        printf "text %s\n" "$hash" > "$state"
+    ' "$state"
+}
+
 # 剪贴板历史检索：cliphist list → fuzzel 选择 → cliphist decode → wl-copy 写回。
 show_history() {
     if ! command -v cliphist >/dev/null 2>&1; then
@@ -208,11 +339,14 @@ case "${1:-}" in
     history)
         show_history
         ;;
+    mirror-images)
+        start_image_mirror
+        ;;
     start|"")
         start_persist
         ;;
     *)
-        warn "未知子命令：$1（支持：history / start）"
+        warn "未知子命令：$1（支持：history / mirror-images / start）"
         exit 1
         ;;
 esac
