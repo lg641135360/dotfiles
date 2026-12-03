@@ -48,7 +48,10 @@ if (( $+commands[fzf] )); then
     alias fzfp='command fzf --preview "bat --style=numbers --color=always --line-range :500 {}"'
     if (( $+commands[xdg-open] )); then
         function preview() {
-            open "$(command fzf --info=inline --query="${@}")"
+            local selected
+            selected=$(command fzf --info=inline --query="$*") || return $?
+            [[ -n $selected ]] || return 1
+            open "$selected"
         }
     fi
 fi

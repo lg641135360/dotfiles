@@ -83,6 +83,7 @@ ZVM_SYSTEM_CLIPBOARD_ENABLED=true  # yy copies to system clipboard
 # 启用 fzf-tab 把 Tab 抢回（最后一个绑 ^I）。fzf_default_completion
 # 固定为 expand-or-complete，避免 ** 未触发时回落到 fzf-tab 形成递归。
 function zvm_after_init() {
+    bind_prefix_history_keys -M viins
     # path.zsh 在本文件之后才把 linuxbrew 追加进 PATH；用 command -v
     # 而不是 $+commands[fzf]（后者可能在 PATH 更新前被负向缓存）。
     if [[ -x "$(command -v fzf)" ]]; then

@@ -18,5 +18,10 @@ setopt hist_save_no_dups
 setopt hist_find_no_dups
 
 # History search with arrow keys (formerly keybindings.zsh)
-bindkey "^[[A" history-beginning-search-backward
-bindkey "^[[B" history-beginning-search-forward
+bind_prefix_history_keys() {
+    bindkey "$@" "^[[A" history-beginning-search-backward
+    bindkey "$@" "^[[B" history-beginning-search-forward
+    bindkey "$@" "^[OA" history-beginning-search-backward
+    bindkey "$@" "^[OB" history-beginning-search-forward
+}
+bind_prefix_history_keys

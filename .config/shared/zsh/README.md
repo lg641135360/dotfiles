@@ -31,7 +31,6 @@ Linux 机器的依赖分两层：下表属于纯 CLI 层，统一用 brew（`bre
 |------|------|----------|
 | [yazi](https://github.com/sxyazi/yazi) | 终端文件管理器（`y` 函数） | `brew install yazi` / `pacman -S yazi` |
 | tmuxifier | tmux 会话布局 | `git clone https://github.com/jimeh/tmuxifier.git ~/.config/tmux/plugins/tmuxifier` |
-| rsync | 带进度条的文件复制（`cpp` 函数） | 系统通常自带 |
 
 ## 插件
 
@@ -48,6 +47,8 @@ Linux 机器的依赖分两层：下表属于纯 CLI 层，统一用 brew（`bre
 > 提示符由 [starship](https://starship.rs) 提供（单一 Rust 二进制，配置见 `~/.config/starship.toml`）。早期用 powerlevel10k，但 aarch64 平台 gitstatus 二进制版本不匹配导致初始化失败，拖慢提示符渲染，故弃用。
 
 ## 快捷键
+
+本地 Foot 终端支持从当前目录开窗（`Ctrl+Shift+N`）和跨提示符跳转（`Ctrl+Shift+Z/X`），本地 tmux 窗格在复制模式下用 `[` / `]` 跳转。详见 [Foot 快捷键](../../linux/foot/README.md#当前目录与长输出)。
 
 ### Vi 模式
 
@@ -67,7 +68,7 @@ Linux 机器的依赖分两层：下表属于纯 CLI 层，统一用 brew（`bre
 
 | 快捷键 | 功能 |
 |--------|------|
-| `↑` / `↓` | 按当前输入前缀搜索历史命令 |
+| `↑` / `↓` | 在 Vi 插入模式下按当前输入前缀搜索历史命令 |
 | `→` | 接受自动建议 |
 | `Tab` | 触发 fzf-tab 补全菜单（任意前缀即可，不必输入 `**`） |
 | `cd ss` + `Tab` | 先补当前目录，没有再从 zoxide 历史里搜（不必先空格） |
@@ -132,18 +133,15 @@ Linux 机器的依赖分两层：下表属于纯 CLI 层，统一用 brew（`bre
 | `open` | `runfree xdg-open` | 后台打开文件/URL |
 | `pdf` | `runfree evince` | 后台打开 PDF |
 | `fzfp` | `command fzf --preview "bat ..."` | 带预览的模糊搜索（不占用 `fzf` 命令名） |
-| `preview` | 函数：`open $(command fzf ...)` | fzf 搜索并打开文件 |
+| `preview` | fzf 选择后调用 `open` | fzf 搜索并打开文件；按 Esc 直接返回，退出状态为 130 |
 | `grep` / `fgrep` / `egrep` | 加 `--color=auto` | 彩色输出 |
 
 ## Functions
 
 | 函数 | 说明 | 示例 |
 |------|------|------|
-| `y` | Yazi 文件管理器（退出时同步 cd） | `y /path/to/dir` |
+| `y` | Yazi 文件管理器（成功退出后同步目录，失败时保留原目录并返回错误码） | `y /path/to/dir` |
 | `runfree` | 后台运行程序并断开终端关联 | `runfree firefox` |
-| `cpp` | 带进度条的文件复制（优先 rsync，无 rsync 时 `cp -v`） | `cpp source.tar.gz /backup/` |
-| `cpg` | 复制后跳转到目标目录 | `cpg file.txt /tmp` |
-| `mvg` | 移动后跳转到目标目录 | `mvg file.txt /tmp` |
 | `mkdirg` | 创建目录并进入 | `mkdirg new-project` |
 | `random_bars` | 打印随机高度分隔条（搭配 lolcat） | `random_bars \| lolcat` |
 
@@ -158,7 +156,7 @@ Linux 机器的依赖分两层：下表属于纯 CLI 层，统一用 brew（`bre
 ├── env.zsh         ← 环境变量（EDITOR, TERMINAL[Linux 优先 foot/兜底 alacritty], FZF_DEFAULT_OPTS, PAGER）
 ├── history.zsh     ← 历史配置（HISTSIZE, 去重规则, HISTFILE=$ZDOTDIR/.zsh_history）+ ↑↓ 历史搜索绑定
 ├── aliases.zsh     ← 命令别名（条件加载）
-├── functions.zsh   ← 工具函数（y, cpp, mkdirg 等）
+├── functions.zsh   ← 工具函数（y, mkdirg 等）
 └── integrations.zsh← 第三方工具集成（zoxide, conda, starship）
 ```
 
@@ -213,7 +211,7 @@ brew（Linuxbrew / Homebrew）把 CLI 的 zsh 补全装到 `<prefix>/share/zsh/s
 - 配置更简洁（starship.toml ~80 行 vs .p10k.zsh ~2000 行）
 - 跨平台一致（macOS/Linux 共用 `.config/shared/starship.toml`）
 
-starship 通过 `integrations.zsh` 的 `eval "$(starship init zsh)"` 接入，配置部署由 `install.sh` 的 `shared_configs` 完成。当前提示符采用统一透明底色的 Catppuccin 极简 Powerline 风格：左侧显示系统、目录、Git、常用开发环境（C/Rust/Node/Bun/Docker）和后台作业数，使用前景色与 Nerd Font 图标区分信息类型；右侧显示时间与超过 2 秒的命令耗时；Conda `base` 环境默认隐藏，仅显示具体环境。Python 版本模块已关闭，目录里有 `.py` 也不再显示解释器版本。
+starship 通过 `integrations.zsh` 的 `eval "$(starship init zsh)"` 接入，配置部署由 `install.sh` 的 `shared_configs` 完成。当前提示符采用统一透明底色的 Catppuccin 极简 Powerline 风格：左侧显示系统、目录、Git、常用开发环境（C/Rust/Node/Bun/Docker）和后台作业数，使用前景色与 Nerd Font 图标区分信息类型；右侧显示时间与超过 2 秒的命令耗时；Conda `base` 环境默认隐藏，仅显示具体环境。当前目录只读时，路径旁会显示红色锁图标。Python 版本模块已关闭，目录里有 `.py` 也不再显示解释器版本。
 
 ## 自定义
 

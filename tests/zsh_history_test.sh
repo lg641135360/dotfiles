@@ -19,6 +19,7 @@ test_histfile_follows_zdotdir() {
 test_keybindings_merged_into_history() {
     assert_contains 'history-beginning-search-backward' "$HISTORY_FILE"
     assert_contains 'history-beginning-search-forward' "$HISTORY_FILE"
+    assert_order 'function zvm_after_init()' 'bind_prefix_history_keys -M viins' "$REPO_ROOT/.config/shared/zsh/plugins.zsh"
     assert_not_contains 'keybindings.zsh' "$ZSHRC_FILE"
     ZSH_DIR=$(dirname "$HISTORY_FILE")
     if [ -e "$ZSH_DIR/keybindings.zsh" ]; then
