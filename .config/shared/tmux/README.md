@@ -51,7 +51,9 @@ Catppuccin Mocha，与桌面主题保持一致。
 | `Ctrl+a + s` | 切换窗格同步输入 |
 | `Ctrl+a + Space` | 切换窗格布局 |
 
-`Ctrl+a + w` 使用 tmux 内置树状选择器快速跳转 session / window / pane，`Ctrl+a + Tab` 用于在当前窗口和上一个窗口之间快速来回切换。窗口序号导航 `Ctrl+a + n` / `Ctrl+a + p`，以及 `q`（显示 pane 编号）/ `z`（当前 pane 最大化）/ `d`（detach 客户端）沿用 tmux 内建默认绑定，只把 pane 移动所需的 `h/j/k/l` 留给窗格操作，没有覆盖这些键。分屏和新窗口默认继承当前 pane 的目录，减少在项目内重复 `cd` 的操作。`h/j/k/l` 与 `H/J/K/L` 均为 repeat 绑定，按下前缀后 500ms 内可连按。复制模式启用 `set-clipboard on`，优先让 tmux 复制内容同步到终端剪贴板；鼠标拖选松开后立即复制并退出复制模式；`word-separators` 已去掉 `/`，按词选择时路径保持完整。`Ctrl+a + s` 切换窗格同步输入时，状态栏会提示 `Sync: ON/OFF`（synchronize-panes 不是 window flag，无法通过图标体现，同步状态以此提示为准）。
+在本地 Zsh 窗格里回看长输出：按 `Ctrl+a` 再按 `Esc` 进入复制模式，按 `[` 跳到上一处提示符，按 `]` 跳到下一处，`q` 返回。跳转依赖 Zsh 已写入的 OSC 133 提示符标记，旧回滚记录无法补标。
+
+`Ctrl+a + w` 使用 tmux 内置树状选择器快速跳转 session / window / pane，`Ctrl+a + Tab` 用于在当前窗口和上一个窗口之间快速来回切换。窗口序号导航 `Ctrl+a + n` / `Ctrl+a + p`，以及 `q`（显示 pane 编号）/ `z`（当前 pane 最大化）/ `d`（detach 客户端）沿用 tmux 内建默认绑定，只把 pane 移动所需的 `h/j/k/l` 留给窗格操作，没有覆盖这些键。分屏和新窗口默认继承当前 pane 的目录，减少在项目内重复 `cd` 的操作。`h/j/k/l` 与 `H/J/K/L` 均为 repeat 绑定，按下前缀后 500ms 内可连按。复制模式启用 `set-clipboard on`，优先让 tmux 复制内容同步到终端剪贴板；鼠标拖选松开后立即复制并退出复制模式；`word-separators` 已去掉 `/`，按词选择时路径保持完整。`Ctrl+a + s` 切换当前窗口的窗格同步输入。状态栏右侧常驻显示 `Sync: ON/OFF`，切换窗口时随当前窗口更新。
 
 ## 会话管理
 

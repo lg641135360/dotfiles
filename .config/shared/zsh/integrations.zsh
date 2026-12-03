@@ -34,6 +34,44 @@ if command -v starship &> /dev/null; then
     eval "$(starship init zsh)"
 fi
 
+# tmux maintains its own scrollback and needs OSC 133;A in each local pane.
+if [[ -o interactive && -n ${TMUX:-} &&
+      -z ${SSH_TTY:-}${SSH_CONNECTION:-}${HERDR_PANE_ID:-} ]]; then
+    autoload -Uz add-zsh-hook
+    _tmux_prompt_mark() {
+        # Keep the mark on the prompt line when ZLE redraws it.
+        local mark=$'%{\e]133;A\a%}'
+        [[ $PROMPT == "$mark"* ]] || PROMPT=$mark$PROMPT
+    }
+    add-zsh-hook precmd _tmux_prompt_mark
+fi
+
+# Foot consumes OSC 7 for spawn-terminal and OSC 133;A for prompt navigation.
+if [[ -o interactive && ${DOTFILES_FOOT_SHELL:-} == 1 &&
+      -z ${TMUX:-}${SSH_TTY:-}${SSH_CONNECTION:-}${HERDR_PANE_ID:-} ]]; then
+    autoload -Uz add-zsh-hook
+    _foot_precmd() {
+        emulate -L zsh
+        # Percent-encode UTF-8 paths byte by byte; keep URI path separators.
+        local LC_ALL=C uri_path=$PWD byte escaped
+        local -i i
+        if [[ $PWD == *[^a-zA-Z0-9/._~-]* ]]; then
+            uri_path=
+            for (( i=1; i<=${#PWD}; i++ )); do
+                byte=${PWD[i]}
+                if [[ $byte == [a-zA-Z0-9/._~-] ]]; then
+                    uri_path+=$byte
+                else
+                    printf -v escaped '%%%02X' "'$byte"
+                    uri_path+=$escaped
+                fi
+            done
+        fi
+        printf '\e]7;file://%s%s\e\\\e]133;A\e\\' "$HOST" "$uri_path"
+    }
+    add-zsh-hook precmd _foot_precmd
+fi
+
 # Conda (lazy-loaded for faster shell startup)
 # Only activates on first `conda` command invocation
 if [[ -x "/opt/miniforge/bin/conda" ]]; then

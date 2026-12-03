@@ -46,6 +46,12 @@ foot 配置自包含（palette 内嵌），无需像 alacritty 那样 clone 外�
 | `Alt+↑/↓` | `ESC [1;3A/B` | Neovim 当前行/选区上下移 |
 | `Shift+Alt+↑/↓` | `ESC [1;4A/B` | Neovim 复制当前行/选区到上/下方 |
 
+### 当前目录与长输出
+
+在独立 Foot 窗口使用本地 Zsh 时，`Ctrl+Shift+N` 从当前目录打开新 Foot 窗口，包括带空格或中文的目录。长输出滚过提示符后，`Ctrl+Shift+Z` 跳到上一处提示符，`Ctrl+Shift+X` 向后跳。niri 的 `Mod+Return` 仍用于全局启动终端。
+
+Foot 通过 `[environment]` 设置 `DOTFILES_FOOT_SHELL=1`。仓库的 Zsh 集成在显示提示符前发送当前目录（OSC 7）和提示符起点（OSC 133;A）；本地 tmux 窗格单独发送提示符标记，通过复制模式的 `[` / `]` 跳转；herdr 窗格和 SSH 会话跳过。
+
 ## 与 alacritty 的差异
 
 - **主题内嵌**：`foot.ini` 直接写 Catppuccin Mocha palette，不依赖外置主题文件。
