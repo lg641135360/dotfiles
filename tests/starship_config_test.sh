@@ -40,6 +40,7 @@ test_install_deploys_starship_config() {
 
 # starship.toml 必须包含核心段落：directory/git_branch/git_status/character
 test_starship_config_has_core_modules() {
+    assert_contains '[$read_only]($read_only_style)' "$STARSHIP_FILE"
     assert_contains '[directory]' "$STARSHIP_FILE"
     assert_contains '[git_branch]' "$STARSHIP_FILE"
     assert_contains '[git_status]' "$STARSHIP_FILE"
