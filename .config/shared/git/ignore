@@ -9,9 +9,3 @@ __pycache__/
 
 # Rust specific
 target/
-
-# cpp
-build/
-
-# vscode
-.vscode

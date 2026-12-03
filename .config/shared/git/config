@@ -8,7 +8,6 @@
 
 [core]
     autocrlf = input
-    whitespace = error
     excludesfile = ~/.config/git/ignore
     editor = vim
     quotepath = false
@@ -33,12 +32,14 @@
 [pull]
     rebase = true
 
+[diff]
+    submodule = log
+
 [format]
     pretty = medium
 
 [log]
     date = relative
-    graph = true
     decorate = true
     abbrevCommit = true
 

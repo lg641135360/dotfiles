@@ -51,5 +51,14 @@ if [[ "$abbrev_count" -ne 1 ]]; then
 fi
 require_config log.abbrevCommit "true"
 require_config log.date "relative"
-require_config log.graph "true"
 require_config log.decorate "true"
+
+require_config diff.submodule "log"
+for key in log.graph core.whitespace; do
+  if git config --file "$CONFIG" --get "$key" >/dev/null; then
+    fail "unexpected shared Git setting: $key"
+  fi
+done
+assert_not_contains '�' "$ROOT/.config/shared/git/template"
+assert_not_contains 'build/' "$ROOT/.config/shared/git/ignore"
+assert_not_contains '.vscode' "$ROOT/.config/shared/git/ignore"
