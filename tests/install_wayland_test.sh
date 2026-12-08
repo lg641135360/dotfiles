@@ -23,6 +23,12 @@ test_install_deploys_wayland_trial_files() {
     assert_contains '|.config/scripts/launcher-wayland|~/.config/scripts/launcher-wayland|Wayland launcher script' "$INSTALL_FILE"
     assert_contains '|.config/scripts/lock-wayland|~/.config/scripts/lock-wayland|Wayland lock script' "$INSTALL_FILE"
     assert_contains '|.config/scripts/screenshot-wayland|~/.config/scripts/screenshot-wayland|Wayland screenshot script' "$INSTALL_FILE"
+    # GNOME 截图直接用系统自带界面，只改键位，不再部署脚本。
+    assert_contains 'apply_gnome_screenshot_keybinding()' "$INSTALL_FILE"
+    assert_contains 'toggle-quick-settings "[]"' "$INSTALL_FILE"
+    assert_contains "show-screenshot-ui \"['Print', '<Super>s']\"" "$INSTALL_FILE"
+    assert_not_contains 'linux_gnome_configs' "$INSTALL_FILE"
+    assert_not_contains 'screenshot-gnome' "$INSTALL_FILE"
     assert_contains '|.config/scripts/browser-wayland|~/.config/scripts/browser-wayland|Wayland browser script' "$INSTALL_FILE"
     assert_contains '|.config/scripts/trae-cn-wayland|~/.config/scripts/trae-cn-wayland|Wayland Trae CN script' "$INSTALL_FILE"
     assert_contains '|.config/scripts/obsidian-wayland|~/.config/scripts/obsidian-wayland|Wayland Obsidian script' "$INSTALL_FILE"
@@ -653,6 +659,63 @@ test_install_skips_gnome_proxy_without_proxy_env_file() {
     rm -rf "$tmpdir"
 }
 
+test_install_binds_gnome_screenshot_and_frees_super_s() {
+    tmpdir=$(mktemp -d)
+    home_dir=$tmpdir/home
+    bin_dir=$tmpdir/bin
+    calls=$tmpdir/gsettings.calls
+    output=$tmpdir/output.log
+
+    mkdir -p "$home_dir" "$bin_dir"
+    prepare_install_path "$bin_dir"
+    printf '#!/bin/sh\nexit 0\n' >"$bin_dir/gnome-shell"
+    chmod +x "$bin_dir/gnome-shell"
+    cat >"$bin_dir/gsettings" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$calls"
+exit 0
+EOF
+    chmod +x "$bin_dir/gsettings"
+
+    PATH=$bin_dir HOME=$home_dir DOTFILES_OS=Linux DOTFILES_DISTRO=ubuntu DOTFILES_ARCH=aarch64 \
+        XDG_CURRENT_DESKTOP=ubuntu:GNOME /bin/bash "$REPO_ROOT/install.sh" >"$output" 2>&1 ||
+        fail "install.sh should succeed on a GNOME session"
+
+    # Super+S 本来就属于快速设置，绑定截图前必须先解绑。
+    assert_contains 'set org.gnome.shell.keybindings toggle-quick-settings []' "$calls"
+    # 直接绑系统自带截图界面，保留默认的 Print。
+    assert_contains "set org.gnome.shell.keybindings show-screenshot-ui ['Print', '<Super>s']" "$calls"
+    # 不应再注册 media-keys 自定义快捷键或部署截图脚本。
+    assert_not_contains 'custom-keybindings' "$calls"
+    assert_file_not_exists "$home_dir/.config/scripts/screenshot-gnome"
+
+    rm -rf "$tmpdir"
+}
+
+test_install_skips_gnome_screenshot_outside_gnome_session() {
+    tmpdir=$(mktemp -d)
+    home_dir=$tmpdir/home
+    bin_dir=$tmpdir/bin
+    calls=$tmpdir/gsettings.calls
+    output=$tmpdir/output.log
+
+    mkdir -p "$home_dir" "$bin_dir"
+    prepare_install_path "$bin_dir"
+    printf '#!/bin/sh\nexit 0\n' >"$bin_dir/gnome-shell"
+    chmod +x "$bin_dir/gnome-shell"
+    printf '#!/bin/sh\necho "$*" >>"%s"\nexit 0\n' "$calls" >"$bin_dir/gsettings"
+    chmod +x "$bin_dir/gsettings"
+
+    # niri/X11 会话不该动 GNOME 的键位。
+    PATH=$bin_dir HOME=$home_dir DOTFILES_OS=Linux DOTFILES_DISTRO=ubuntu DOTFILES_ARCH=aarch64 \
+        XDG_CURRENT_DESKTOP=niri /bin/bash "$REPO_ROOT/install.sh" >"$output" 2>&1 ||
+        fail "install.sh should succeed outside a GNOME session"
+
+    assert_file_not_exists "$calls"
+
+    rm -rf "$tmpdir"
+}
+
 test_install_keeps_live_niri_config_for_unmapped_platform() {
     tmpdir=$(mktemp -d)
     home_dir=$tmpdir/home
@@ -792,6 +855,8 @@ test_install_skips_proxy_environment_without_proxy_env_file
 test_install_summarizes_warnings_at_end
 test_install_applies_gnome_proxy_settings_from_proxy_env
 test_install_skips_gnome_proxy_without_proxy_env_file
+test_install_binds_gnome_screenshot_and_frees_super_s
+test_install_skips_gnome_screenshot_outside_gnome_session
 test_install_rejects_non_numeric_proxy_port
 test_proxy_env_template_has_no_unrendered_placeholders_after_install
 test_install_restarts_dms_only_when_drop_in_changes

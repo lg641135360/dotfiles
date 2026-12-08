@@ -389,6 +389,28 @@ apply_gnome_proxy_settings() {
         log_warn "Failed to apply GNOME proxy settings"
 }
 
+# GNOME 自带截图界面（区域/窗口/整屏/录屏）直接绑到 Super+S，不需要第三方脚本。
+# Super+S 默认是快速设置，先把它解绑（快速设置仍可点右上角状态区打开）。
+apply_gnome_screenshot_keybinding() {
+    if ! command -v gsettings >/dev/null 2>&1; then
+        log_warn "gsettings not found; skipping GNOME screenshot keybinding"
+        return 0
+    fi
+    case "${XDG_CURRENT_DESKTOP:-}" in
+        *GNOME*) ;;
+        *)
+            log_info "Not a GNOME session; skipping GNOME screenshot keybinding"
+            return 0
+            ;;
+    esac
+
+    gsettings set org.gnome.shell.keybindings toggle-quick-settings "[]" ||
+        log_warn "Failed to unbind GNOME quick settings from Super+S"
+    # 保留默认的 Print，同时追加 Super+S。
+    gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print', '<Super>s']" ||
+        log_warn "Failed to bind the GNOME screenshot UI to Super+S"
+}
+
 # Iterate a `check_cmd|source|target|name` array and dispatch each entry to process_config.
 # A single entry's deployment failure is logged as a warning but does not abort
 # the whole installation (README promises "skip on missing, continue").
@@ -876,6 +898,13 @@ main() {
         fi
 
         process_configs linux_configs
+
+        # GNOME 机器：把系统自带截图界面绑到 Super+S（快速设置让位）。
+        if command -v gnome-shell >/dev/null 2>&1; then
+            log_info "GNOME Shell found, applying GNOME screenshot keybinding..."
+            apply_gnome_screenshot_keybinding ||
+                log_warn "Failed to apply GNOME screenshot keybinding; continuing"
+        fi
 
         # Foot is the Wayland default terminal beyond niri (Fedora/GNOME
         # included): deploy its config whenever `foot` exists. The per-entry

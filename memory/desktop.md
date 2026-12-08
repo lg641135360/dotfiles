@@ -92,6 +92,11 @@
 - 备选方案 B：Flatpak 版 Fcitx5+Rime（官方维护、自带 librime-lua）可完整跑 rime-ice，但需迁移配置路径并改动 `wayland-autostart`/niri 环境，联动大，当前未采用。
 
 
+## GNOME 会话截图（2026-12-08 决策）
+- 本机当前登录的是 GNOME Shell 46（Mutter）而非 niri 时，`screenshot-wayland` 的 slurp/grim 链路不可用（`compositor doesn't support wlr-screencopy-unstable-v1`），flameshot 12.1 也不可用（无 portal 抓屏，`flameshot full` 实测超时）。
+- GNOME 下**不部署截图脚本**：直接用系统自带截图界面（`org.gnome.shell.keybindings show-screenshot-ui`），`install.sh` 在 GNOME 会话把 `['<Super>s']` 追加进该键位（保留默认 `Print`），并解绑 `toggle-quick-settings`。用户判定自带界面已满足标注需求，故不接 satty；niri 仍走 `screenshot-wayland`（Satty）。
+- 门户抓屏踩坑（供以后再试时参考）：`org.freedesktop.portal.Screenshot` 只支持 `interactive=true`（非交互返回 code 2），且 `Response` 是**单播给发起请求的那条连接**——用 `gdbus` 取到句柄后进程退出，信号就丢（dbus-monitor 里也是 0 条），必须用常驻客户端（如 python3-gi）等待。
+
 ## 内存/OOM 与 GPU shmem（2026-11-05 更新，x86_64 niri + DMS + Intel UHD 730）
 
 - 每天复现的 OOM 不是普通应用 RSS 撑爆，也不是 Trae 自身泄漏：2026-11-04/05 `oom-watch` 完整抓到 3 个周期与 `02:05:06` 的 OOM Kill（`EVENT oom_kill_incremented from=2 to=3`）。实测规律：
