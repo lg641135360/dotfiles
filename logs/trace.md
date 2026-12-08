@@ -20,39 +20,63 @@
   ```
 
 
-## 2026-12-03 — 推送桌面、终端和开发工具配置
+## 2026-12-08 — 项目体检与可优化项修复
 
-- Neovim 子模块 main 已推送至 `9a21acf`。父仓库 main 已推送 Fedora 双屏 `a2c0b1a`、Git `e2c7d60`、子模块指针与撤销测试 `91d460e`、Foot/tmux `665ab8f`、Starship `fc3197c`、Zsh `a7f70b2`。
-- 验证：完整测试 65 项通过、0 项失败、1 项跳过（本机 Bash 5，旧 Bash 重执行场景不适用）。Zsh PATH 测试中的两个可选 Node 路径不存在。无 live 部署。
-- 回滚锚点：父仓库发布前 `c5436fd`，子模块发布前 `7275065`。各主题可依提交号单独回退。
-
-
-## 2026-12-03 — Neovim 持久撤销与 Starship 只读目录提示
-
-- Neovim 子模块启用 undofile，并更新模块说明；Starship 目录格式接入已有的只读图标和颜色。同步提示符说明并补充两个回归检查。
-- 验证：两个检查均先红后绿。隔离状态目录中由两个 Neovim 进程验证写入后重开撤销；Starship 在同一目录权限为 0555 和 0755 时分别显示和隐藏锁。文档测试、父仓库和子模块 diff --check 通过。
-- 回滚：未提交，父仓库基线 `c5436fd`，Neovim 子模块基线 `7275065`（detached HEAD）。未同步 live。
-
-
-## 2026-12-03 — 删除不用的 Zsh cpg 和 mvg
-
-- 从共享函数和使用说明移除 cpg、mvg。核对 runfree 仍供 open、pdf 和经由 open 的 preview 使用。
-- 验证：独立 Zsh 加载后检查函数表，语法、函数回归、文档测试及 diff --check 均通过。
-- 回滚：未提交，基线 `c5436fd`。未同步 live。
-
-
-## 2026-12-03 — 删除未使用的 Zsh cpp 辅助函数
-
-- 按用户使用习惯移除 `functions.zsh` 的 `cpp`，同步删除 Zsh README 中的 rsync/cpp 条目和对应测试；macOS Brewfile 中的 rsync 未动，因为它不只服务该函数。
-- 验证：Zsh 函数回归、仓库文档测试、Zsh 语法检查和 `git diff --check` 通过。
-- 回滚：未提交，基线 `c5436fd`。未同步 live。
+- 目的：修复 `niri:GNOME` 误触发 GNOME 截图键位、补齐 CI 的 TypeScript 类型检查、`ensure_zdotdir` 兼容带引号的 `ZDOTDIR` 导出、对齐 AeroSpace 焦点边框色、消除 `rofi_config_test.sh` 的 awk 告警并同步文档与 trace 归档。
+- 改动（仓库）：
+  1. `install.sh`：`apply_gnome_screenshot_keybinding` 先排除 `*niri*`/`*Niri*`（避免 DMS 的 `XDG_CURRENT_DESKTOP=niri:GNOME` 触发 GNOME `gsettings`）；`ensure_zdotdir` 识别带引号与不带引号的等价 `export ZDOTDIR=$HOME/.config/zsh`，避免重复追加。
+  2. `.github/workflows/ci.yml`：新增 `npm --prefix scripts run typecheck` 门禁步骤。
+  3. `.config/macos/aerospace/aerospace.toml` / `README.md` / `memory/desktop.md`：JankyBorders `active_color` 从 `0xffcba6f7` 对齐为全平台统一的 Catppuccin Mocha 蓝 `0xff89b4fa`。
+  4. `README.md`：补充纯 GNOME 会话下 `Super+S` 截图键位部署说明与 CI `typecheck` 说明。
+  5. 测试：`tests/install_wayland_test.sh`（覆盖 `niri:GNOME` 跳过）、`tests/install_zshenv_test.sh`（覆盖引号变体）、`tests/ci_workflow_test.sh`（断言 `typecheck`）、`tests/aerospace_config_test.sh`（断言蓝焦点色）、`tests/rofi_config_test.sh`（`section_body "[*]"` 消除 GNU awk 转义警告）。
+  6. 依赖与归档：本地补装 `scripts/node_modules/@types/node`（gitignored）使 `typecheck` 恢复通过，并执行 `archive-trace` 将旧条目归档至 `logs/trace-archive/2026-12.md`。
+- 改动（live 与仓库卫生）：
+  1. 清理 2 个遗留 locked worktree（`agent-abadac0b49d991de1` / `agent-ac353777fda78475a`）、对应本地分支及远端旧分支 `origin/worktree-agent-ac353777fda78475a`、`origin/trae/solo-agent-6zP8Ie`；删除根目录 0 字节 `nvim.log`。
+  2. 清理 live `~/.zshenv` 重复的 `export ZDOTDIR` 行（备份快照 `/home/rikoo/.zshenv.backup.20261208_234129_3310648`），复验 `ensure_zdotdir` 识别已有带引号行直接跳过且 `zsh -ic` 启动正常。
+- 验证：新增/更新测试均先红后绿；`bash -n install.sh`、全部测试脚本与 `.config/scripts/*` 语法检查、`npm --prefix scripts run typecheck`、`./tests/run.sh fast`（PASS=55 FAIL=0 SKIP=1）、`git diff --check`、`ensure_zdotdir` 幂等检查全部通过。
+- 回滚：基线 `0b0d285`（提交推送见本条对应 commit）。live `~/.zshenv` 恢复命令：
+  ```bash
+  cp /home/rikoo/.zshenv.backup.20261208_234129_3310648 ~/.zshenv
+  ```
+- 后续：本机 linuxbrew 版 `tmux` 与损坏的 linuxbrew `shellcheck` 属系统包环境项，按需自行切换至系统 apt 包。
 
 
-## 2026-12-03 — 修复 Zsh 历史方向键与 preview、y 的退出行为
+## 2026-12-08 — GNOME 截图改为系统自带界面 + Super+S
 
-- Vi 初始化后恢复插入模式的前缀历史搜索；preview 取消时返回 fzf 状态；y 保留失败状态，使用局部变量并清理临时文件。同步模块说明。
-- 验证：旧实现未通过新增测试，修复后 Zsh 回归、文档测试和语法检查通过，两个可选 Node 路径缺失按预期跳过。隔离终端加载实际 zsh-vi-mode，验证交错历史记录中的上下键搜索。
-- 回滚：未提交，基线 `c5436fd`。未同步 live。
+- 决策（用户）：GNOME 自带截图界面的批注能力已够用，不再依赖 satty，也不需要自建脚本，只保留键位绑定。
+- 改动（仓库）：
+  1. 删除 `.config/scripts/screenshot-gnome` 及 `install.sh` 的 `linux_gnome_configs` 部署项。
+  2. `apply_gnome_screenshot_keybinding` 改为纯键位：解绑 `toggle-quick-settings`，并把 `show-screenshot-ui` 设为 `['Print', '<Super>s']`（保留默认 Print）；仍只在 GNOME 会话执行。
+  3. `tests/install_wayland_test.sh` 改为断言 shell 键位写入、并断言不再注册 media-keys 自定义键/部署脚本；`tests/wayland_scripts_test.sh` 移除 GNOME 脚本相关用例（README 与 scripts README 的 GNOME 条目同时撤回，故两文件回到 HEAD 状态）。
+- 改动（live）：`show-screenshot-ui=['Print', '<Super>s']`、`toggle-quick-settings=@as []`、`custom-keybindings` 移除 `custom-screenshot/`；删除 live `~/.config/scripts/screenshot-gnome` 及两份 backup。
+- 验证：`bash -n install.sh`、`./tests/install_wayland_test.sh`、`./tests/wayland_scripts_test.sh`、`./tests/repo_docs_test.sh`、`./tests/run.sh fast`（PASS=55 FAIL=0 SKIP=1）均通过；`gsettings get` 复核键位已生效。实际按键体验（含批注）待用户确认。
+- 回滚：未提交。live 恢复默认键位：
+  ```bash
+  gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print']"
+  gsettings set org.gnome.shell.keybindings toggle-quick-settings "['<Super>s']"
+  ```
+  仓库恢复：`git checkout -- install.sh tests/install_wayland_test.sh`（会丢弃本轮 install.sh/测试改动）。
+
+
+## 2026-12-08 — GNOME 截图改常驻门户客户端并暂时去掉 satty
+
+- 现象：按 Win+S 后 GNOME 自己把图存进 `~/Pictures/截图/`，脚本始终收不到门户结果；日志只有 `start`/`request`，`/tmp/dotfiles-screenshot-gnome-monitor-*` 372 字节内 0 条 Response。
+- 根因：门户的 `org.freedesktop.portal.Request.Response` 是单播到发起请求的那条 D-Bus 连接，`gdbus` 返回句柄后立即退出，连接消失后信号被丢弃（dbus-monitor 也看不到）。
+- 改动：按用户要求去掉 satty；门户调用改为内嵌 python3-gi 常驻客户端（订阅 Response + 120s 超时，输出 `code<TAB>path`），成功后 `wl-copy -t image/png` 复制并通知；日志保留 request/response/复制阶段。
+- 验证：非交互探测脚本能收到 code 2（证明订阅与调用链路通）；`sh -n`、`tests/wayland_scripts_test.sh` PASS（新增：剪贴板复制用例、取消用例）。
+- 改动（live）：`~/.config/scripts/screenshot-gnome` 已更新，替换前快照 `~/.config/scripts/screenshot-gnome.backup.20261208_194729_825439245`。
+- 回滚：未提交。live 恢复：`cp ~/.config/scripts/screenshot-gnome.backup.20261208_194729_825439245 ~/.config/scripts/screenshot-gnome`
+- 后续：用户确认可用后，再决定是否把 satty 标注加回来（门户已改常驻连接，satty 可基于返回的原图重新接入）。
+
+
+## 2026-12-08 — 修复 GNOME 截图不弹 satty
+
+- 现象：Win+S 能完成截图（文件落到 GNOME 自己的 `~/Pictures/截图/`），但 satty 标注窗口从不出现。
+- 根因：`screenshot-gnome` 轮询等待门户 Response 时用了 `[ -n "$response" ] && break`；`set -e` 下首个轮询为空即返回 1 并直接终止脚本（早于用户选区完成），门户请求随之被放弃。原测试用“立刻回包”的假 monitor，首次轮询就命中，掩盖了该路径。
+- 改动：改为 `if [ -n "$response" ]; then break; fi`；`require`/`decode_file_uri` 同样去掉会在 `set -e` 下中断的 `&&` 写法；新增脱敏日志（`~/.local/state/screenshot-gnome/screenshot-gnome.log`，记录 request/response/uri/satty 退出码与 stderr 截断）；测试的假 monitor 改为延迟 1 秒回包，覆盖“首轮为空”的回归。
+- 验证：`sh -n`、`tests/wayland_scripts_test.sh` PASS（延迟回包用例通过，旧写法会失败）。live 端到端待用户按键复验。
+- 改动（live）：`~/.config/scripts/screenshot-gnome` 已更新，替换前快照 `~/.config/scripts/screenshot-gnome.backup.20261208_194329_397186081`。
+- 回滚：未提交。live 恢复：`cp ~/.config/scripts/screenshot-gnome.backup.20261208_194329_397186081 ~/.config/scripts/screenshot-gnome`
 
 
 ## 2026-12-08 — GNOME 会话截图改用门户并绑定 Win+S
@@ -73,41 +97,3 @@
   rm -f ~/.config/scripts/screenshot-gnome
   ```
 - 后续：live 仍保留两条失效的 flameshot 自定义键（custom0 `Shift+Ctrl+Alt+R`、custom5 `Print`，均执行 `flameshot gui`），需要时再清理。
-
-
-## 2026-12-08 — 修复 GNOME 截图不弹 satty
-
-- 现象：Win+S 能完成截图（文件落到 GNOME 自己的 `~/Pictures/截图/`），但 satty 标注窗口从不出现。
-- 根因：`screenshot-gnome` 轮询等待门户 Response 时用了 `[ -n "$response" ] && break`；`set -e` 下首个轮询为空即返回 1 并直接终止脚本（早于用户选区完成），门户请求随之被放弃。原测试用“立刻回包”的假 monitor，首次轮询就命中，掩盖了该路径。
-- 改动：改为 `if [ -n "$response" ]; then break; fi`；`require`/`decode_file_uri` 同样去掉会在 `set -e` 下中断的 `&&` 写法；新增脱敏日志（`~/.local/state/screenshot-gnome/screenshot-gnome.log`，记录 request/response/uri/satty 退出码与 stderr 截断）；测试的假 monitor 改为延迟 1 秒回包，覆盖“首轮为空”的回归。
-- 验证：`sh -n`、`tests/wayland_scripts_test.sh` PASS（延迟回包用例通过，旧写法会失败）。live 端到端待用户按键复验。
-- 改动（live）：`~/.config/scripts/screenshot-gnome` 已更新，替换前快照 `~/.config/scripts/screenshot-gnome.backup.20261208_194329_397186081`。
-- 回滚：未提交。live 恢复：`cp ~/.config/scripts/screenshot-gnome.backup.20261208_194329_397186081 ~/.config/scripts/screenshot-gnome`
-
-
-## 2026-12-08 — GNOME 截图改常驻门户客户端并暂时去掉 satty
-
-- 现象：按 Win+S 后 GNOME 自己把图存进 `~/Pictures/截图/`，脚本始终收不到门户结果；日志只有 `start`/`request`，`/tmp/dotfiles-screenshot-gnome-monitor-*` 372 字节内 0 条 Response。
-- 根因：门户的 `org.freedesktop.portal.Request.Response` 是单播到发起请求的那条 D-Bus 连接，`gdbus` 返回句柄后立即退出，连接消失后信号被丢弃（dbus-monitor 也看不到）。
-- 改动：按用户要求去掉 satty；门户调用改为内嵌 python3-gi 常驻客户端（订阅 Response + 120s 超时，输出 `code<TAB>path`），成功后 `wl-copy -t image/png` 复制并通知；日志保留 request/response/复制阶段。
-- 验证：非交互探测脚本能收到 code 2（证明订阅与调用链路通）；`sh -n`、`tests/wayland_scripts_test.sh` PASS（新增：剪贴板复制用例、取消用例）。
-- 改动（live）：`~/.config/scripts/screenshot-gnome` 已更新，替换前快照 `~/.config/scripts/screenshot-gnome.backup.20261208_194729_825439245`。
-- 回滚：未提交。live 恢复：`cp ~/.config/scripts/screenshot-gnome.backup.20261208_194729_825439245 ~/.config/scripts/screenshot-gnome`
-- 后续：用户确认可用后，再决定是否把 satty 标注加回来（门户已改常驻连接，satty 可基于返回的原图重新接入）。
-
-
-## 2026-12-08 — GNOME 截图改为系统自带界面 + Super+S
-
-- 决策（用户）：GNOME 自带截图界面的批注能力已够用，不再依赖 satty，也不需要自建脚本，只保留键位绑定。
-- 改动（仓库）：
-  1. 删除 `.config/scripts/screenshot-gnome` 及 `install.sh` 的 `linux_gnome_configs` 部署项。
-  2. `apply_gnome_screenshot_keybinding` 改为纯键位：解绑 `toggle-quick-settings`，并把 `show-screenshot-ui` 设为 `['Print', '<Super>s']`（保留默认 Print）；仍只在 GNOME 会话执行。
-  3. `tests/install_wayland_test.sh` 改为断言 shell 键位写入、并断言不再注册 media-keys 自定义键/部署脚本；`tests/wayland_scripts_test.sh` 移除 GNOME 脚本相关用例（README 与 scripts README 的 GNOME 条目同时撤回，故两文件回到 HEAD 状态）。
-- 改动（live）：`show-screenshot-ui=['Print', '<Super>s']`、`toggle-quick-settings=@as []`、`custom-keybindings` 移除 `custom-screenshot/`；删除 live `~/.config/scripts/screenshot-gnome` 及两份 backup。
-- 验证：`bash -n install.sh`、`./tests/install_wayland_test.sh`、`./tests/wayland_scripts_test.sh`、`./tests/repo_docs_test.sh`、`./tests/run.sh fast`（PASS=55 FAIL=0 SKIP=1）均通过；`gsettings get` 复核键位已生效。实际按键体验（含批注）待用户确认。
-- 回滚：未提交。live 恢复默认键位：
-  ```bash
-  gsettings set org.gnome.shell.keybindings show-screenshot-ui "['Print']"
-  gsettings set org.gnome.shell.keybindings toggle-quick-settings "['<Super>s']"
-  ```
-  仓库恢复：`git checkout -- install.sh tests/install_wayland_test.sh`（会丢弃本轮 install.sh/测试改动）。

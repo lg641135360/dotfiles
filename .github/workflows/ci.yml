@@ -62,5 +62,8 @@ jobs:
             fi
           done
 
+      - name: Typecheck scripts
+        run: npm --prefix scripts run typecheck
+
       - name: Fast regression tests
         run: ./tests/run.sh fast

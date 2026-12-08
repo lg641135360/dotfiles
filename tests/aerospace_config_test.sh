@@ -28,5 +28,7 @@ if bindings.get("alt-enter") != "exec-and-forget alacritty":
     raise SystemExit("alt-enter terminal binding should remain unchanged")
 PY
 
+assert_contains 'active_color=0xff89b4fa' "$CONFIG"
 assert_contains '`Mod+q` | 关闭当前窗口' "$README"
 assert_contains '`close --quit-if-last-window`' "$README"
+assert_contains 'active_color=0xff89b4fa' "$README"

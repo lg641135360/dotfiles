@@ -713,6 +713,14 @@ test_install_skips_gnome_screenshot_outside_gnome_session() {
 
     assert_file_not_exists "$calls"
 
+    # DMS + niri 会话为了 Chrome 代理探测把 XDG_CURRENT_DESKTOP 设为 niri:GNOME，
+    # 它不是真正的 GNOME 会话，也不应该触发 GNOME 截图键位写入。
+    PATH=$bin_dir HOME=$home_dir DOTFILES_OS=Linux DOTFILES_DISTRO=ubuntu DOTFILES_ARCH=x86_64 \
+        XDG_CURRENT_DESKTOP=niri:GNOME /bin/bash "$REPO_ROOT/install.sh" >"$output" 2>&1 ||
+        fail "install.sh should succeed on a DMS niri:GNOME session"
+
+    assert_file_not_exists "$calls"
+
     rm -rf "$tmpdir"
 }
 

@@ -104,7 +104,7 @@ test_install_copies_rofi_launcher_script() {
 }
 
 test_rofi_theme_uses_rofi_1_7_1_compatible_pixel_distances() {
-    star_section=$(section_body "\\*" "$THEME_FILE")
+    star_section=$(section_body "[*]" "$THEME_FILE")
     window_section=$(section_body "window" "$THEME_FILE")
     mainbox_section=$(section_body "mainbox" "$THEME_FILE")
     inputbar_section=$(section_body "inputbar" "$THEME_FILE")

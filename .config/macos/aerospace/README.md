@@ -34,7 +34,7 @@ macOS 上的平铺窗口管理器配置，目标是尽量对齐 Linux AwesomeWM 
 
 ## JankyBorders（窗口边框）
 
-`aerospace.toml` 的 `after-startup-command` 会启动 [JankyBorders](https://github.com/FelixKratz/JankyBorders) 画焦点边框（当前 `active_color=0xffcba6f7`；仓库统一的焦点色是 Catppuccin 蓝 `0xff89b4fa`，如需对齐只改这一处）：
+`aerospace.toml` 的 `after-startup-command` 会启动 [JankyBorders](https://github.com/FelixKratz/JankyBorders) 画焦点边框（`active_color=0xff89b4fa`，与仓库其余平台统一的 Catppuccin Mocha 蓝对齐）：
 
 ```sh
 brew install felixkratz/formulae/borders   # 已收录在 .config/macos/Brewfile

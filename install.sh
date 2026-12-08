@@ -397,6 +397,10 @@ apply_gnome_screenshot_keybinding() {
         return 0
     fi
     case "${XDG_CURRENT_DESKTOP:-}" in
+        *niri*|*Niri*)
+            log_info "niri session detected; skipping GNOME screenshot keybinding"
+            return 0
+            ;;
         *GNOME*) ;;
         *)
             log_info "Not a GNOME session; skipping GNOME screenshot keybinding"
@@ -434,17 +438,17 @@ ensure_zdotdir() {
     # 全局 compinit 与 plugins.zsh 的 compinit 每次交互启动互踢 dump
     # （aarch64 实测 +3.9s，见 logs/trace.md 2026-09-13）。
     local skip_line='skip_global_compinit=1'
-    local line needs_change=0
+    local has_zdotdir=0 has_skip=0
 
-    for line in "$export_line" "$skip_line"; do
-        if [ -f "$zshenv" ] && grep -Fxq -- "$line" "$zshenv"; then
-            continue
-        fi
-        needs_change=1
-        break
-    done
+    # 识别带引号/不带引号的等价 ZDOTDIR 导出，避免已有 "$HOME/.config/zsh" 时重复追加。
+    if [ -f "$zshenv" ] && grep -Eq '^[[:space:]]*export[[:space:]]+ZDOTDIR=(")?\$HOME/\.config/zsh(")?[[:space:]]*$' "$zshenv"; then
+        has_zdotdir=1
+    fi
+    if [ -f "$zshenv" ] && grep -Fxq -- "$skip_line" "$zshenv"; then
+        has_skip=1
+    fi
 
-    if [ "$needs_change" -eq 0 ]; then
+    if [ "$has_zdotdir" -eq 1 ] && [ "$has_skip" -eq 1 ]; then
         log_info "ZDOTDIR and skip_global_compinit are already configured in $zshenv"
         return 0
     fi
@@ -459,16 +463,20 @@ ensure_zdotdir() {
     fi
 
     local added=0
-    for line in "$export_line" "$skip_line"; do
-        if [ -f "$zshenv" ] && grep -Fxq -- "$line" "$zshenv"; then
-            continue
-        fi
+    if [ "$has_zdotdir" -eq 0 ]; then
         if [ -s "$zshenv" ] && [ "$added" -eq 0 ]; then
             printf '\n' >>"$zshenv"
         fi
-        printf '%s\n' "$line" >>"$zshenv"
+        printf '%s\n' "$export_line" >>"$zshenv"
         added=$((added + 1))
-    done
+    fi
+    if [ "$has_skip" -eq 0 ]; then
+        if [ -s "$zshenv" ] && [ "$added" -eq 0 ]; then
+            printf '\n' >>"$zshenv"
+        fi
+        printf '%s\n' "$skip_line" >>"$zshenv"
+        added=$((added + 1))
+    fi
 
     log_info "Configured ZDOTDIR/skip_global_compinit in $zshenv"
 }
